@@ -14,34 +14,28 @@ Permite administrar un catálogo de productos (sobres individuales, cajas de sob
 
 ## ¿Cómo está distribuido el código?
 
-Todo el código reside en [`proyecto-poo.py`](proyecto-poo.py) y está organizado en cinco secciones principales:
+Todo el código reside en [`proyecto-poo.py`](proyecto-poo.py) y está organizado en cuatro secciones principales:
 
-1. **Excepciones personalizadas**
-   - `InventarioError`: clase base para errores del sistema de inventario.
-   - `StockInsuficienteError`: se lanza cuando se intenta vender o desglosar más unidades de las disponibles.
-   - `CantidadInvalidaError`: se lanza cuando se ingresa una cantidad menor o igual a cero.
-   - `ProductoNoEncontradoError`: se lanza cuando un producto o índice seleccionado no existe.
-
-2. **Jerarquía de productos (Herencia, Abstracción y Encapsulamiento)**
-   - `Producto(ABC)`: clase abstracta base con atributos comunes (`nombre`, `costo`, `precio`, `_stock` encapsulado con `@property stock`, y `stock_seguridad`), métodos `comprar()`, `vender()`, `bajo_seguridad()` y el método abstracto `descripcion()`.
+1. **Jerarquía de productos (Herencia, Abstracción y Encapsulamiento)**
+   - `Producto(ABC)`: clase abstracta base con atributos comunes (`nombre`, `costo`, `precio`, `_stock` encapsulado con `@property stock`, y `stock_seguridad`), métodos `comprar()`, `vender()`, `bajo_seguridad()` y el método abstracto `descripcion()`. Las validaciones de cantidad, stock y datos de construcción se realizan con `if/else`, devolviendo `True` o `False` en `comprar()` y `vender()`, y asignando valores por defecto seguros si algún dato inicial es inválido.
    - Subclases que implementan `descripcion()` (polimorfismo):
      - `Sobre`: sobres individuales (`juego`, `cartas_por_sobre`).
-     - `CajaDeSobres`: cajas selladas (`juego`, `sobres_por_caja`) con el método `desglosar(sobre, n)` para convertir cajas en sobres individuales del mismo juego.
+     - `CajaDeSobres`: cajas selladas (`juego`, `sobres_por_caja`) con el método `desglosar(sobre, n)` que valida con `if` y devuelve `True` o `False` al convertir cajas en sobres individuales del mismo juego.
      - `Mazo`: mazos preconstruidos (`juego`, `tipo_mazo`, `cartas_por_mazo`).
      - `Extra`: accesorios de protección y almacenamiento (`tipo`).
 
-3. **Jerarquía de movimientos (Polimorfismo)**
+2. **Jerarquía de movimientos (Polimorfismo)**
    - `Movimiento(ABC)`: clase abstracta base que registra `producto`, `cantidad`, `precio_unitario` y `fecha`, calcula `total()` y define el método abstracto `efecto_en_caja()`.
    - `Compra(Movimiento)`: registra una entrada de stock al costo del producto; su `efecto_en_caja()` devuelve un valor negativo (egreso).
    - `Venta(Movimiento)`: registra una salida de stock al precio de venta; su `efecto_en_caja()` devuelve un valor positivo (ingreso) e incluye `utilidad()` para calcular la ganancia.
 
-4. **Gestión central (`Inventario`)**
+3. **Gestión central (`Inventario`)**
    - `Inventario`: administra las listas de `productos` y `movimientos`.
-   - Métodos principales: `agregar_producto()`, `buscar_producto()`, `registrar_compra()`, `registrar_venta()`, `alertas_stock_bajo()`, `saldo()` y `reporte()`.
+   - Métodos principales: `agregar_producto()` (evita duplicados por nombre), `obtener()` (devuelve `None` si el producto no existe, junto con `buscar_producto()`), `registrar_compra()` y `registrar_venta()` (solo registran el movimiento si la operación del producto devuelve `True`, de lo contrario devuelven `None`), `alertas_stock_bajo()`, `saldo()` y `reporte()`.
 
-5. **Carga inicial y menú por consola (`Fase 1`)**
+4. **Carga inicial y menú por consola (`Fase 1`)**
    - `cargar_catalogo_inicial(inventario)`: precarga 14 productos base (Pokémon, Godzilla, Yu-Gi-Oh!, Magic: The Gathering y accesorios).
-   - `MenuConsola`: interfaz en consola con ciclo interactivo y manejo de excepciones (`InventarioError` y `ValueError`).
+   - `MenuConsola`: interfaz en consola con ciclo controlado por variable bandera (`salir = False`) y validación de entradas numéricas con `if` (`leer_entero()`), sin uso de `try/except` ni `break`.
 
 ---
 
@@ -49,7 +43,7 @@ Todo el código reside en [`proyecto-poo.py`](proyecto-poo.py) y está organizad
 
 Al ejecutar el archivo, se crea una instancia de `Inventario`, se carga el catálogo inicial y se inicia `MenuConsola.ejecutar()`, que ofrece las siguientes opciones:
 
-1. **Ver reporte de inventario:** lista todos los productos con su descripción, costo, precio, stock actual, margen de seguridad, etiqueta `[¡STOCK BAJO!]` si aplica, total de movimientos y saldo en caja.
+1. **Ver reporte de inventario:** lista todos los productos con su descripción, costo, precio, stock actual, margen de seguridad, etiqueta `[STOCK BAJO]` si aplica, total de movimientos y saldo en caja.
 2. **Registrar compra al proveedor:** aumenta el stock del producto elegido y registra un movimiento `Compra` (egreso de caja).
 3. **Registrar venta al cliente:** descuenta stock (validando existencias), registra una `Venta` (ingreso a caja), muestra la utilidad obtenida y avisa si el producto quedó en o por debajo de su stock de seguridad.
 4. **Ver alertas de stock bajo:** muestra únicamente los productos cuyo stock es menor o igual a su margen de seguridad.
