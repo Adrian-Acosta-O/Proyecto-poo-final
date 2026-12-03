@@ -60,6 +60,3 @@ Requiere **Python 3** (no necesita dependencias externas; solo usa los módulos 
 ```bash
 python proyecto-poo.py
 ```
-## prueba en caso de que pueda hacer modificaciones en otro apartado
-
-Este es una prueba que estoy haciendo desde mi lap. 
