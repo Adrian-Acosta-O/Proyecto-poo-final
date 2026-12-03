@@ -60,3 +60,5 @@ Requiere **Python 3** (no necesita dependencias externas; solo usa los módulos 
 ```bash
 python proyecto-poo.py
 ```
+## ejemplo de lap de oscar
+este es un ejemplo de cambios que ando realizando desde la lap de oscar. 
