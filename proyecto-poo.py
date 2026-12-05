@@ -1,5 +1,6 @@
-from abc import ABC, abstractmethod  # NOTA: no está en mis temas (módulo abc)
-from datetime import datetime  # NOTA: no está en mis temas (módulo datetime)
+import csv
+from abc import ABC, abstractmethod
+from datetime import datetime
 
 
 # ==========================================
@@ -12,7 +13,6 @@ class Producto(ABC):
     def __init__(self, nombre, costo, precio, stock=0, stock_seguridad=5):
         self.nombre = nombre
 
-        # Validar que costo, precio, stock y margen de seguridad no sean negativos
         if costo < 0:
             print(f"Aviso: costo negativo en '{nombre}'. Se asigna 0.")
             costo = 0
@@ -28,40 +28,35 @@ class Producto(ABC):
 
         self.costo = costo
         self.precio = precio
-        self._stock = stock
+        self.stock = stock
         self.stock_seguridad = stock_seguridad
 
-    @property  # NOTA: no está en mis temas (decorador @property)
-    def stock(self):
-        return self._stock
-
     def comprar(self, cantidad):
-        # Validar que la cantidad sea mayor a cero
         if cantidad <= 0:
             print("Error: la cantidad a comprar debe ser mayor a cero.")
             return False
-        self._stock += cantidad
+        self.stock = self.stock + cantidad
         return True
 
     def vender(self, cantidad):
-        # Validar cantidad positiva y stock suficiente
         if cantidad <= 0:
             print("Error: la cantidad a vender debe ser mayor a cero.")
             return False
-        if cantidad > self._stock:
-            print(
-                f"Error: stock insuficiente para '{self.nombre}'. "
-                f"Disponible: {self._stock}, solicitado: {cantidad}."
-            )
+        if cantidad > self.stock:
+            print(f"Error: stock insuficiente para '{self.nombre}'. Disponible: {self.stock}.")
             return False
-        self._stock -= cantidad
+        self.stock = self.stock - cantidad
         return True
 
     def bajo_seguridad(self):
-        return self._stock <= self.stock_seguridad
+        return self.stock <= self.stock_seguridad
 
-    @abstractmethod  # NOTA: no está en mis temas (decorador @abstractmethod)
+    @abstractmethod
     def descripcion(self):
+        pass
+
+    @abstractmethod
+    def a_fila_csv(self):
         pass
 
 
@@ -77,10 +72,11 @@ class Sobre(Producto):
         self.cartas_por_sobre = cartas_por_sobre
 
     def descripcion(self):
-        return (
-            f"Sobre [{self.juego}] - {self.nombre} "
-            f"({self.cartas_por_sobre} cartas/sobre)"
-        )
+        return f"Sobre [{self.juego}] - {self.nombre} ({self.cartas_por_sobre} cartas/sobre)"
+
+    def a_fila_csv(self):
+        return ["Sobre", self.nombre, self.costo, self.precio, self.stock,
+                self.stock_seguridad, self.juego, self.cartas_por_sobre, ""]
 
 
 class CajaDeSobres(Producto):
@@ -95,10 +91,11 @@ class CajaDeSobres(Producto):
         self.sobres_por_caja = sobres_por_caja
 
     def descripcion(self):
-        return (
-            f"Caja de sobres [{self.juego}] - {self.nombre} "
-            f"({self.sobres_por_caja} sobres/caja)"
-        )
+        return f"Caja de sobres [{self.juego}] - {self.nombre} ({self.sobres_por_caja} sobres/caja)"
+
+    def a_fila_csv(self):
+        return ["CajaDeSobres", self.nombre, self.costo, self.precio, self.stock,
+                self.stock_seguridad, self.juego, self.sobres_por_caja, ""]
 
     def desglosar(self, sobre, n):
         """Convierte n cajas en (n * sobres_por_caja) sobres individuales."""
@@ -106,12 +103,8 @@ class CajaDeSobres(Producto):
             print("Error: la cantidad de cajas a desglosar debe ser mayor a cero.")
             return False
         if self.juego != sobre.juego:
-            print(
-                f"Error: no se puede desglosar '{self.nombre}' ({self.juego}) "
-                f"en '{sobre.nombre}' ({sobre.juego})."
-            )
+            print(f"Error: no se puede desglosar '{self.nombre}' ({self.juego}) en '{sobre.nombre}' ({sobre.juego}).")
             return False
-        # Intentar descontar las cajas; si no alcanza el stock, cancelar
         if not self.vender(n):
             return False
         sobre.comprar(n * self.sobres_por_caja)
@@ -124,8 +117,8 @@ class Mazo(Producto):
     def __init__(self, nombre, costo, precio, juego, tipo_mazo, cartas_por_mazo, stock=0, stock_seguridad=3):
         super().__init__(nombre, costo, precio, stock, stock_seguridad)
         self.juego = juego
-        if not isinstance(tipo_mazo, str) or tipo_mazo.strip() == "":  # NOTA: no está en mis temas (isinstance / strip)
-            print(f"Aviso: tipo de mazo no válido en '{nombre}'. Se asigna 'Starter Deck'.")
+        if tipo_mazo == "":
+            print(f"Aviso: tipo de mazo vacío en '{nombre}'. Se asigna 'Starter Deck'.")
             tipo_mazo = "Starter Deck"
         if cartas_por_mazo <= 0:
             print(f"Aviso: cartas por mazo inválidas en '{nombre}'. Se asigna 60.")
@@ -134,10 +127,11 @@ class Mazo(Producto):
         self.cartas_por_mazo = cartas_por_mazo
 
     def descripcion(self):
-        return (
-            f"Mazo [{self.juego}] - {self.nombre} "
-            f"({self.tipo_mazo}, {self.cartas_por_mazo} cartas)"
-        )
+        return f"Mazo [{self.juego}] - {self.nombre} ({self.tipo_mazo}, {self.cartas_por_mazo} cartas)"
+
+    def a_fila_csv(self):
+        return ["Mazo", self.nombre, self.costo, self.precio, self.stock,
+                self.stock_seguridad, self.juego, self.cartas_por_mazo, self.tipo_mazo]
 
 
 class Extra(Producto):
@@ -145,13 +139,17 @@ class Extra(Producto):
 
     def __init__(self, nombre, costo, precio, tipo, stock=0, stock_seguridad=5):
         super().__init__(nombre, costo, precio, stock, stock_seguridad)
-        if not isinstance(tipo, str) or tipo.strip() == "":  # NOTA: no está en mis temas (isinstance / strip)
-            print(f"Aviso: tipo de accesorio no válido en '{nombre}'. Se asigna 'accesorio'.")
+        if tipo == "":
+            print(f"Aviso: tipo de accesorio vacío en '{nombre}'. Se asigna 'accesorio'.")
             tipo = "accesorio"
         self.tipo = tipo
 
     def descripcion(self):
         return f"Extra [{self.tipo}] - {self.nombre}"
+
+    def a_fila_csv(self):
+        return ["Extra", self.nombre, self.costo, self.precio, self.stock,
+                self.stock_seguridad, "", "", self.tipo]
 
 
 # ==========================================
@@ -161,16 +159,20 @@ class Extra(Producto):
 class Movimiento(ABC):
     """Clase abstracta base para registrar entradas y salidas de caja."""
 
-    def __init__(self, producto, cantidad, precio_unitario, fecha=None):
+    def __init__(self, tipo, producto, cantidad, precio_unitario, fecha=None):
+        self.tipo = tipo
         self.producto = producto
         self.cantidad = cantidad
         self.precio_unitario = precio_unitario
-        self.fecha = fecha if fecha is not None else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if fecha is None:
+            self.fecha = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            self.fecha = fecha
 
     def total(self):
         return self.cantidad * self.precio_unitario
 
-    @abstractmethod  # NOTA: no está en mis temas (decorador @abstractmethod)
+    @abstractmethod
     def efecto_en_caja(self):
         pass
 
@@ -178,8 +180,12 @@ class Movimiento(ABC):
 class Compra(Movimiento):
     """Compra al proveedor (egreso de caja, entrada de stock)."""
 
-    def __init__(self, producto, cantidad, fecha=None):
-        super().__init__(producto, cantidad, producto.costo, fecha)
+    def __init__(self, producto, cantidad, fecha=None, costo_historico=None):
+        if costo_historico is None:
+            costo = producto.costo
+        else:
+            costo = costo_historico
+        super().__init__("COMPRA", producto, cantidad, costo, fecha)
 
     def efecto_en_caja(self):
         return -self.total()
@@ -188,9 +194,17 @@ class Compra(Movimiento):
 class Venta(Movimiento):
     """Venta al cliente (ingreso a caja, salida de stock)."""
 
-    def __init__(self, producto, cantidad, fecha=None):
-        super().__init__(producto, cantidad, producto.precio, fecha)
-        self.costo_unitario = producto.costo
+    def __init__(self, producto, cantidad, fecha=None, precio_historico=None, costo_historico=None):
+        if precio_historico is None:
+            precio = producto.precio
+        else:
+            precio = precio_historico
+        super().__init__("VENTA", producto, cantidad, precio, fecha)
+
+        if costo_historico is None:
+            self.costo_unitario = producto.costo
+        else:
+            self.costo_unitario = costo_historico
 
     def efecto_en_caja(self):
         return self.total()
@@ -200,18 +214,141 @@ class Venta(Movimiento):
 
 
 # ==========================================
-# INVENTARIO
+# GESTOR DE ARCHIVOS CSV (SOLID - SRP)
+# ==========================================
+
+class GestorArchivos:
+    """Se encarga únicamente de guardar y cargar datos en archivos CSV."""
+
+    def __init__(self, archivo_productos="productos.csv", archivo_movimientos="movimientos.csv"):
+        self.archivo_productos = archivo_productos
+        self.archivo_movimientos = archivo_movimientos
+
+    def guardar_datos(self, productos, movimientos):
+        try:
+            with open(self.archivo_productos, mode="w", newline="", encoding="utf-8") as archivo:
+                escritor = csv.writer(archivo)
+                escritor.writerow([
+                    "categoria", "nombre", "costo", "precio", "stock",
+                    "stock_seguridad", "juego", "cantidad_extra", "subtipo"
+                ])
+                for p in productos:
+                    escritor.writerow(p.a_fila_csv())
+
+            with open(self.archivo_movimientos, mode="w", newline="", encoding="utf-8") as archivo:
+                escritor = csv.writer(archivo)
+                escritor.writerow([
+                    "tipo", "producto", "cantidad", "precio_unitario", "costo_unitario", "fecha"
+                ])
+                for m in movimientos:
+                    if m.tipo == "VENTA":
+                        costo_u = m.costo_unitario
+                    else:
+                        costo_u = m.precio_unitario
+                    escritor.writerow([
+                        m.tipo, m.producto.nombre, m.cantidad, m.precio_unitario, costo_u, m.fecha
+                    ])
+        except PermissionError:
+            print("Error de permisos: cierra los archivos CSV si están abiertos en Excel.")
+        except OSError as error:
+            print(f"Error al guardar archivos: {error}")
+
+    def cargar_datos(self, inventario):
+        # 1. Cargar productos
+        try:
+            with open(self.archivo_productos, mode="r", newline="", encoding="utf-8") as archivo:
+                lector = csv.reader(archivo)
+                filas = list(lector)
+                for i in range(1, len(filas)):
+                    fila = filas[i]
+                    try:
+                        cat = fila[0]
+                        nombre = fila[1]
+                        costo = float(fila[2])
+                        precio = float(fila[3])
+                        stock = int(fila[4])
+                        stock_seg = int(fila[5])
+                        juego = fila[6]
+                        cant_extra = fila[7]
+                        subtipo = fila[8]
+
+                        if cat == "Sobre":
+                            prod = Sobre(nombre, costo, precio, juego, int(cant_extra), stock, stock_seg)
+                        elif cat == "CajaDeSobres":
+                            prod = CajaDeSobres(nombre, costo, precio, juego, int(cant_extra), stock, stock_seg)
+                        elif cat == "Mazo":
+                            prod = Mazo(nombre, costo, precio, juego, subtipo, int(cant_extra), stock, stock_seg)
+                        elif cat == "Extra":
+                            prod = Extra(nombre, costo, precio, subtipo, stock, stock_seg)
+                        else:
+                            print(f"Aviso (fila {i + 1}): categoría '{cat}' desconocida.")
+                            continue
+
+                        inventario.agregar_producto(prod)
+                    except (ValueError, IndexError) as error:
+                        print(f"Error en '{self.archivo_productos}' (fila {i + 1}): {error}")
+
+            print(f"Se cargaron {len(inventario.productos)} productos.")
+        except FileNotFoundError:
+            print(f"Aviso: '{self.archivo_productos}' no existe aún. Se creará al guardar.")
+        except PermissionError:
+            print(f"Error: sin permisos para leer '{self.archivo_productos}'.")
+        except OSError as error:
+            print(f"Error de lectura en '{self.archivo_productos}': {error}")
+
+        # 2. Cargar movimientos
+        try:
+            with open(self.archivo_movimientos, mode="r", newline="", encoding="utf-8") as archivo:
+                lector = csv.reader(archivo)
+                filas = list(lector)
+                for i in range(1, len(filas)):
+                    fila = filas[i]
+                    try:
+                        tipo = fila[0]
+                        nombre_prod = fila[1]
+                        cantidad = int(fila[2])
+                        precio_u = float(fila[3])
+                        costo_u = float(fila[4])
+                        fecha = fila[5]
+
+                        prod = inventario.obtener(nombre_prod)
+                        if prod is None:
+                            print(f"Aviso (fila {i + 1}): producto '{nombre_prod}' no encontrado.")
+                            continue
+
+                        if tipo == "COMPRA":
+                            mov = Compra(prod, cantidad, fecha=fecha, costo_historico=costo_u)
+                        elif tipo == "VENTA":
+                            mov = Venta(prod, cantidad, fecha=fecha, precio_historico=precio_u, costo_historico=costo_u)
+                        else:
+                            continue
+
+                        inventario.movimientos.append(mov)
+                    except (ValueError, IndexError) as error:
+                        print(f"Error en '{self.archivo_movimientos}' (fila {i + 1}): {error}")
+
+            print(f"Se cargaron {len(inventario.movimientos)} movimientos.")
+        except FileNotFoundError:
+            print(f"Aviso: '{self.archivo_movimientos}' no existe aún. Se creará al guardar.")
+        except PermissionError:
+            print(f"Error: sin permisos para leer '{self.archivo_movimientos}'.")
+        except OSError as error:
+            print(f"Error de lectura en '{self.archivo_movimientos}': {error}")
+
+
+# ==========================================
+# INVENTARIO (LÓGICA DE NEGOCIO)
 # ==========================================
 
 class Inventario:
     """Administra productos, movimientos, alertas y saldo en caja."""
 
-    def __init__(self):
+    def __init__(self, gestor_archivos):
         self.productos = []
         self.movimientos = []
+        self.gestor = gestor_archivos
 
     def agregar_producto(self, producto):
-        # Evitar productos duplicados por nombre
         if self.obtener(producto.nombre) is not None:
             print(f"Aviso: el producto '{producto.nombre}' ya existe en el inventario.")
             return False
@@ -219,15 +356,10 @@ class Inventario:
         return True
 
     def obtener(self, nombre):
-        # Buscar producto por nombre; devolver None si no existe
         for producto in self.productos:
-            if producto.nombre.lower() == nombre.lower():
+            if producto.nombre == nombre:
                 return producto
         return None
-
-    def buscar_producto(self, nombre):
-        # Conserva el nombre original usando obtener()
-        return self.obtener(nombre)
 
     def registrar_compra(self, nombre_producto, cantidad):
         producto = self.obtener(nombre_producto)
@@ -238,6 +370,7 @@ class Inventario:
             return None
         compra = Compra(producto, cantidad)
         self.movimientos.append(compra)
+        self.gestor.guardar_datos(self.productos, self.movimientos)
         return compra
 
     def registrar_venta(self, nombre_producto, cantidad):
@@ -249,82 +382,82 @@ class Inventario:
             return None
         venta = Venta(producto, cantidad)
         self.movimientos.append(venta)
+        self.gestor.guardar_datos(self.productos, self.movimientos)
         return venta
 
     def alertas_stock_bajo(self):
-        return [p for p in self.productos if p.bajo_seguridad()]  # NOTA: no está en mis temas (comprensión de lista)
+        alertas = []
+        for p in self.productos:
+            if p.bajo_seguridad():
+                alertas.append(p)
+        return alertas
 
     def saldo(self):
-        return sum(m.efecto_en_caja() for m in self.movimientos)  # NOTA: no está en mis temas (expresión generadora)
+        total_caja = 0
+        for m in self.movimientos:
+            total_caja = total_caja + m.efecto_en_caja()
+        return total_caja
 
     def reporte(self):
-        lineas = ["\n=== REPORTE DE INVENTARIO ==="]
-        for idx, p in enumerate(self.productos, start=1):  # NOTA: no está en mis temas (enumerate)
-            alerta = " [STOCK BAJO]" if p.bajo_seguridad() else ""
-            lineas.append(
-                f"{idx}. {p.descripcion()} | "
+        if len(self.productos) == 0:
+            print("\nEl inventario está vacío. Registra productos en la opción 7.")
+            return
+        print("\n=== REPORTE DE INVENTARIO ===")
+        for i in range(len(self.productos)):
+            p = self.productos[i]
+            alerta = ""
+            if p.bajo_seguridad():
+                alerta = " [STOCK BAJO]"
+            print(
+                f"{i + 1}. {p.descripcion()} | "
                 f"Costo: ${p.costo:.2f} | Precio: ${p.precio:.2f} | "
                 f"Stock: {p.stock} (Mín: {p.stock_seguridad}){alerta}"
             )
-        lineas.append(f"\nMovimientos registrados: {len(self.movimientos)}")
-        lineas.append(f"Saldo en caja: ${self.saldo():.2f}")
-        return "\n".join(lineas)
+        print(f"\nMovimientos registrados: {len(self.movimientos)}")
+        print(f"Saldo en caja: ${self.saldo():.2f}")
 
 
 # ==========================================
-# CARGA INICIAL Y MENÚ POR CONSOLA (FASE 1)
+# MENÚ POR CONSOLA E INTERACCIÓN
 # ==========================================
-
-def cargar_catalogo_inicial(inventario):
-    """Carga los productos base del catálogo TCG."""
-    productos_iniciales = [
-        # Sobres individuales
-        Sobre("Sobre Pokémon", 30, 50, "Pokémon", 10, stock=20, stock_seguridad=10),
-        Sobre("Sobre Godzilla", 45, 70, "Godzilla", 8, stock=15, stock_seguridad=8),
-        Sobre("Sobre Yu-Gi-Oh!", 55, 90, "Yu-Gi-Oh!", 9, stock=18, stock_seguridad=10),
-
-        # Cajas de sobres y caja promocional
-        CajaDeSobres("Caja de sobres Pokémon", 350, 500, "Pokémon", 12, stock=4, stock_seguridad=2),
-        CajaDeSobres("Caja de sobres Godzilla", 480, 700, "Godzilla", 12, stock=3, stock_seguridad=2),
-        CajaDeSobres("Caja de sobres Yu-Gi-Oh!", 620, 900, "Yu-Gi-Oh!", 12, stock=3, stock_seguridad=2),
-        CajaDeSobres("Caja promocional Pokémon", 450, 650, "Pokémon", 6, stock=3, stock_seguridad=2),
-
-        # Mazos preconstruidos
-        Mazo("Mazo Pokémon", 160, 250, "Pokémon", "Starter Deck", 60, stock=6, stock_seguridad=3),
-        Mazo("Mazo Godzilla", 190, 300, "Godzilla", "Starter Deck", 50, stock=5, stock_seguridad=3),
-        Mazo("Mazo Magic: The Gathering", 230, 350, "Magic: The Gathering", "Starter Deck", 60, stock=4, stock_seguridad=3),
-
-        # Extras (Protección, almacenamiento y accesorios)
-        Extra("Protectores rígidos", 40, 70, "protector rígido", stock=15, stock_seguridad=5),
-        Extra("Caja para mazos", 75, 120, "caja para mazos", stock=10, stock_seguridad=4),
-        Extra("Carpeta para cartas", 130, 200, "carpeta", stock=8, stock_seguridad=3),
-        Extra("Tapete de juego", 160, 250, "tapete", stock=6, stock_seguridad=3),
-    ]
-    for producto in productos_iniciales:
-        inventario.agregar_producto(producto)
-
 
 class MenuConsola:
-    """Interfaz por consola para operar el inventario en Fase 1."""
+    """Interfaz por consola para operar y alimentar el inventario."""
 
     def __init__(self, inventario):
         self.inventario = inventario
 
     def leer_entero(self, mensaje):
-        """Valida con if que la entrada sea un entero antes de convertir."""
-        texto = input(mensaje).strip()
-        es_negativo = len(texto) > 1 and texto[0] == "-" and texto[1:].isdigit()  # NOTA: no está en mis temas (isdigit)
-        if texto.isdigit() or es_negativo:
-            return int(texto)
-        print("Error: debes ingresar un número entero válido.")
-        return None
+        try:
+            return int(input(mensaje))
+        except ValueError:
+            print("Error: debes ingresar un número entero válido.")
+            return None
+
+    def leer_flotante(self, mensaje):
+        try:
+            return float(input(mensaje))
+        except ValueError:
+            print("Error: debes ingresar un número decimal válido.")
+            return None
+
+    def leer_texto(self, mensaje):
+        texto = input(mensaje)
+        if texto == "":
+            print("Error: este campo no puede quedar vacío.")
+            return None
+        return texto
 
     def mostrar_productos_numerados(self):
         print("\n--- PRODUCTOS DISPONIBLES ---")
-        for i, p in enumerate(self.inventario.productos, start=1):
-            print(f"{i}. {p.nombre} (Stock: {p.stock}, Precio: ${p.precio:.2f})")
+        for i in range(len(self.inventario.productos)):
+            p = self.inventario.productos[i]
+            print(f"{i + 1}. {p.nombre} (Stock: {p.stock}, Precio: ${p.precio:.2f})")
 
     def seleccionar_producto(self):
+        if len(self.inventario.productos) == 0:
+            print("\nNo hay productos registrados en el inventario.")
+            return None
         self.mostrar_productos_numerados()
         numero = self.leer_entero("Selecciona el número de producto: ")
         if numero is None:
@@ -334,6 +467,68 @@ class MenuConsola:
             print("Error: número de producto fuera de rango.")
             return None
         return self.inventario.productos[indice]
+
+    def opcion_registrar_producto(self):
+        print("\n=== REGISTRAR NUEVO PRODUCTO ===")
+        print("1. Sobre individual")
+        print("2. Caja de sobres")
+        print("3. Mazo preconstruido")
+        print("4. Extra / Accesorio")
+        tipo_op = input("Selecciona el tipo de producto: ")
+
+        if tipo_op != "1" and tipo_op != "2" and tipo_op != "3" and tipo_op != "4":
+            print("Opción no válida.")
+            return
+
+        nombre = self.leer_texto("Nombre del producto: ")
+        if nombre is None:
+            return
+        if self.inventario.obtener(nombre) is not None:
+            print(f"Error: ya existe un producto llamado '{nombre}'.")
+            return
+
+        costo = self.leer_flotante("Costo de compra ($): ")
+        if costo is None:
+            return
+        precio = self.leer_flotante("Precio de venta ($): ")
+        if precio is None:
+            return
+        stock = self.leer_entero("Stock inicial: ")
+        if stock is None:
+            return
+        stock_seg = self.leer_entero("Stock mínimo de seguridad: ")
+        if stock_seg is None:
+            return
+
+        nuevo_producto = None
+
+        if tipo_op == "1":
+            juego = self.leer_texto("Juego TCG (ej. Pokémon, Yu-Gi-Oh!): ")
+            cartas = self.leer_entero("Cartas por sobre: ")
+            if juego is not None and cartas is not None:
+                nuevo_producto = Sobre(nombre, costo, precio, juego, cartas, stock, stock_seg)
+
+        elif tipo_op == "2":
+            juego = self.leer_texto("Juego TCG: ")
+            sobres = self.leer_entero("Sobres por caja: ")
+            if juego is not None and sobres is not None:
+                nuevo_producto = CajaDeSobres(nombre, costo, precio, juego, sobres, stock, stock_seg)
+
+        elif tipo_op == "3":
+            juego = self.leer_texto("Juego TCG: ")
+            tipo_mazo = self.leer_texto("Tipo de mazo (ej. Starter Deck, Commander): ")
+            cartas = self.leer_entero("Cartas por mazo: ")
+            if juego is not None and tipo_mazo is not None and cartas is not None:
+                nuevo_producto = Mazo(nombre, costo, precio, juego, tipo_mazo, cartas, stock, stock_seg)
+
+        elif tipo_op == "4":
+            subtipo = self.leer_texto("Tipo de accesorio (ej. micas, carpeta, tapete): ")
+            if subtipo is not None:
+                nuevo_producto = Extra(nombre, costo, precio, subtipo, stock, stock_seg)
+
+        if nuevo_producto is not None and self.inventario.agregar_producto(nuevo_producto):
+            self.inventario.gestor.guardar_datos(self.inventario.productos, self.inventario.movimientos)
+            print(f"Producto registrado y guardado con éxito: {nuevo_producto.descripcion()}")
 
     def opcion_compra(self):
         producto = self.seleccionar_producto()
@@ -346,7 +541,7 @@ class MenuConsola:
         if compra is not None:
             print(
                 f"Compra registrada: +{compra.cantidad} '{producto.nombre}'. "
-                f"Egreso: ${abs(compra.efecto_en_caja()):.2f}. Stock actual: {producto.stock}"
+                f"Egreso: ${compra.total():.2f}. Stock actual: {producto.stock}"
             )
 
     def opcion_venta(self):
@@ -370,16 +565,24 @@ class MenuConsola:
                 )
 
     def opcion_desglosar(self):
-        cajas = [p for p in self.inventario.productos if isinstance(p, CajaDeSobres)]
-        sobres = [p for p in self.inventario.productos if isinstance(p, Sobre)]
+        cajas = []
+        sobres = []
+        for p in self.inventario.productos:
+            categoria = p.a_fila_csv()[0]
+            if categoria == "CajaDeSobres":
+                cajas.append(p)
+            elif categoria == "Sobre":
+                sobres.append(p)
 
-        if not cajas:
+        if len(cajas) == 0:
             print("\nNo hay cajas de sobres registradas.")
             return
 
         print("\n--- CAJAS DE SOBRES ---")
-        for i, c in enumerate(cajas, start=1):
-            print(f"{i}. {c.descripcion()} (Stock: {c.stock})")
+        for i in range(len(cajas)):
+            c = cajas[i]
+            print(f"{i + 1}. {c.descripcion()} (Stock: {c.stock})")
+
         num_caja = self.leer_entero("Selecciona la caja a desglosar: ")
         if num_caja is None:
             return
@@ -389,8 +592,12 @@ class MenuConsola:
             return
         caja = cajas[idx_caja]
 
-        sobres_compatibles = [s for s in sobres if s.juego == caja.juego]
-        if not sobres_compatibles:
+        sobres_compatibles = []
+        for s in sobres:
+            if s.juego == caja.juego:
+                sobres_compatibles.append(s)
+
+        if len(sobres_compatibles) == 0:
             print(f"Error: no hay sobres individuales registrados para {caja.juego}.")
             return
         sobre = sobres_compatibles[0]
@@ -399,6 +606,7 @@ class MenuConsola:
         if cantidad_cajas is None:
             return
         if caja.desglosar(sobre, cantidad_cajas):
+            self.inventario.gestor.guardar_datos(self.inventario.productos, self.inventario.movimientos)
             print(
                 f"Desglose exitoso: -{cantidad_cajas} '{caja.nombre}' -> "
                 f"+{cantidad_cajas * caja.sobres_por_caja} '{sobre.nombre}'."
@@ -406,7 +614,7 @@ class MenuConsola:
 
     def opcion_alertas(self):
         alertas = self.inventario.alertas_stock_bajo()
-        if not alertas:
+        if len(alertas) == 0:
             print("\nNo hay productos por debajo del margen de seguridad.")
             return
         print("\n=== ALERTAS DE STOCK BAJO ===")
@@ -414,24 +622,22 @@ class MenuConsola:
             print(f"- {p.nombre}: stock actual {p.stock} (margen de seguridad: {p.stock_seguridad})")
 
     def opcion_movimientos(self):
-        if not self.inventario.movimientos:
+        if len(self.inventario.movimientos) == 0:
             print("\nAún no hay movimientos registrados.")
             return
         print("\n=== HISTORIAL DE MOVIMIENTOS ===")
         for m in self.inventario.movimientos:
-            tipo = "COMPRA" if isinstance(m, Compra) else "VENTA"
             print(
-                f"[{m.fecha}] {tipo} | {m.producto.nombre} x{m.cantidad} | "
+                f"[{m.fecha}] {m.tipo} | {m.producto.nombre} x{m.cantidad} | "
                 f"Efecto en caja: ${m.efecto_en_caja():.2f}"
             )
         print(f"Saldo total en caja: ${self.inventario.saldo():.2f}")
 
     def ejecutar(self):
-        # Variable bandera para controlar el ciclo sin break
         salir = False
         while not salir:
             print("\n==============================")
-            print("  INVENTARIO TIENDA TCG (F1)")
+            print("    INVENTARIO TIENDA TCG")
             print("==============================")
             print("1. Ver reporte de inventario")
             print("2. Registrar compra al proveedor")
@@ -439,11 +645,12 @@ class MenuConsola:
             print("4. Ver alertas de stock bajo")
             print("5. Desglosar caja en sobres")
             print("6. Ver historial de movimientos y saldo")
+            print("7. Registrar nuevo producto")
             print("0. Salir")
 
-            opcion = input("Elige una opción: ").strip()
+            opcion = input("Elige una opción: ")
             if opcion == "1":
-                print(self.inventario.reporte())
+                self.inventario.reporte()
             elif opcion == "2":
                 self.opcion_compra()
             elif opcion == "3":
@@ -454,15 +661,19 @@ class MenuConsola:
                 self.opcion_desglosar()
             elif opcion == "6":
                 self.opcion_movimientos()
+            elif opcion == "7":
+                self.opcion_registrar_producto()
             elif opcion == "0":
-                print("Saliendo del sistema...")
+                self.inventario.gestor.guardar_datos(self.inventario.productos, self.inventario.movimientos)
+                print("Datos guardados. Saliendo del sistema...")
                 salir = True
             else:
                 print("Opción no válida. Intenta de nuevo.")
 
 
 if __name__ == "__main__":
-    inventario = Inventario()
-    cargar_catalogo_inicial(inventario)
+    gestor = GestorArchivos()
+    inventario = Inventario(gestor)
+    gestor.cargar_datos(inventario)
     menu = MenuConsola(inventario)
     menu.ejecutar()
