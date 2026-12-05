@@ -60,3 +60,4 @@ Requiere **Python 3** (no necesita dependencias externas; solo usa los módulos 
 ```bash
 python proyecto-poo.py
 ```
+

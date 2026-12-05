@@ -676,4 +676,4 @@ if __name__ == "__main__":
     inventario = Inventario(gestor)
     gestor.cargar_datos(inventario)
     menu = MenuConsola(inventario)
-    menu.ejecutar()
+    menu.ejecutar() 
