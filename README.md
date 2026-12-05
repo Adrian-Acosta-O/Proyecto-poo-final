@@ -377,3 +377,5 @@ Sigue este orden exacto para generar todas las evidencias de ejecución sin dañ
 > *"Actúa como un experto en Programación Orientada a Objetos (POO) en Python y arquitectura de software. Te adjunto el código completo de mi proyecto (un sistema de inventario en consola para una tienda de cartas coleccionables TCG) junto con las instrucciones y rúbrica de la tarea de mi materia..."*
 >
 > Este `README.md` consolida la justificación técnica completa (uso de `.csv` frente a `.txt`, arquitectura de 11 clases, subclases y métodos exclusivos `desglosar()` y `utilidad()`, manejo de excepciones y análisis de los 5 principios SOLID con fragmentos reales de `proyecto-poo.py`), el resumen de [`Resumen del Sistema de Inventario TCG.pdf`](Resumen%20del%20Sistema%20de%20Inventario%20TCG.pdf) y la guía paso a paso para las capturas de pantalla de ejecución.
+
+## 10 hola
